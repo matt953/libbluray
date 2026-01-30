@@ -22,11 +22,33 @@ package org.videolan;
 public class PortingHelper {
 
     public static void stopThread(Thread t) {
-        t.stop();
+        try {
+            t.stop();
+        } catch (UnsupportedOperationException e) {
+            // Java 18+ removed Thread.stop()
+            // Fall back to interrupt
+            t.interrupt();
+        }
     }
 
     public static void stopThreadGroup(ThreadGroup t) {
-        t.stop();
+        try {
+            t.stop();
+        } catch (UnsupportedOperationException e) {
+            // Java 18+ removed ThreadGroup.stop()
+            // Fall back to interrupting all threads in the group
+            Thread[] threads = new Thread[t.activeCount() + 10];
+            int count = t.enumerate(threads, true);
+            for (int i = 0; i < count; i++) {
+                if (threads[i] != null) {
+                    try {
+                        threads[i].interrupt();
+                    } catch (Exception ex) {
+                        // Ignore
+                    }
+                }
+            }
+        }
     }
 
     public static String dumpStack(Thread t) {
